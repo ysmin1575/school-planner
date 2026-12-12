@@ -2,6 +2,7 @@
 import * as L from './logic.js';
 import { load, save, defaultState, exampleState, normalize, uid } from './store.js';
 import { fetchSchool } from './neis.js';
+import { CATALOG } from './catalog.js';
 
 const { ymd, addDays, parseYmd, diffDays, DOW, KIND_NAME, KIND_HL, clock, clockShort, dur, toMin, nowMin } = L;
 
@@ -333,7 +334,7 @@ function goBack() { finish(ctx && ctx.back); }
 // 바깥을 누르거나 Esc로 닫을 때, 쓰던 글이 있으면 먼저 묻는다
 function softBack() {
   const dirty = [...$('#sheet').querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea')].some(e => e.value !== e.defaultValue);
-  if (ctx.type === 'confirm' || !(dirty || ctx.dirty)) { goBack(); return; }
+  if (!['cell', 'subj', 'add', 'memo'].includes(ctx.type) || !(dirty || ctx.dirty)) { goBack(); return; }
   const me = ctx; me.dirty = true;   // 확인 창에서 돌아와 다시 그려도 쓰던 글이 있었다는 걸 기억한다
   ask('쓰던 내용을 버릴까요?', '저장하지 않은 글은 사라져요.', '버리고 닫기', () => finish(me.back));
 }
@@ -345,7 +346,7 @@ function renderSheet(fresh) {
   const animate = !old;                 // 처음 열릴 때만 올라오는 움직임
   const key = old && old.contains(document.activeElement) ? focusKey(document.activeElement) : null;
   const top = old && !fresh ? old.scrollTop : 0;
-  const body = { cell: cellSheet, subj: subjSheet, add: addSheet, memo: memoSheet, confirm: confirmSheet, settings: settingsSheet }[ctx.type]();
+  const body = { cell: cellSheet, subj: subjSheet, add: addSheet, memo: memoSheet, confirm: confirmSheet, settings: settingsSheet, catalog: catalogSheet }[ctx.type]();
   box.innerHTML = `<div class="veil"><div class="sheetup${ctx.type === 'settings' ? ' full' : ''}${animate ? ' anim' : ''}" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">${ctx.type === 'settings' ? '' : '<div class="grip"></div>'}${body}</div></div>`;
   const sh = box.querySelector('.sheetup');
   sh.scrollTop = top;
@@ -465,6 +466,19 @@ function ask(title, text, ok, fn) {
   renderSheet(true);
 }
 
+// 김포고 과목에서 고르기
+function catalogSheet() {
+  const g = CATALOG[ctx.g || 0];
+  const has = x => S.subjects.some(y => y.name === x[1] || y.short === x[0]);
+  return `<div class="shead"><h2 class="ttl" id="sheetTitle" tabindex="-1">김포고 과목</h2><button class="btn fit" data-act="close">다 골랐어요</button></div>
+    <p class="sub">2027학년도 입학생 편성표에 있는 과목이에요. 누르면 내 과목에 담겨요.</p>
+    <div class="field"><span class="lbl" id="cgLbl">학년과 학기</span><div class="chips" role="group" aria-labelledby="cgLbl">${CATALOG.map((c, i) => `<button class="chip" data-act="catGroup" data-i="${i}" aria-pressed="${i === (ctx.g || 0)}">${c.label}</button>`).join('')}</div></div>
+    <div class="field"><span class="lbl" id="ciLbl">${g.label} 과목</span><div class="chips" role="group" aria-labelledby="ciLbl">${g.items.map((x, i) => has(x)
+      ? `<button class="chip got" disabled aria-label="${esc(x[1])}, 이미 담았어요">${esc(x[1])}</button>`
+      : `<button class="chip" data-act="catAdd" data-i="${i}">${esc(x[1])}</button>`).join('')}</div>
+    <small>진하게 칠해진 과목은 이미 내 과목에 있어요. 빼려면 설정의 과목 칸에서 지워요.</small></div>`;
+}
+
 // 설정 창
 function settingsSheet() {
   const st = S.settings;
@@ -484,7 +498,7 @@ function settingsSheet() {
     <div><label class="sr" for="sn-${x.id}">과목 이름</label><input id="sn-${x.id}" class="in" data-subj="${x.id}" data-f="name" value="${esc(x.name)}" placeholder="과목 이름"></div>
     <div><label class="sr" for="ss-${x.id}">약칭</label><input id="ss-${x.id}" class="in" data-subj="${x.id}" data-f="short" value="${esc(x.short)}" placeholder="약칭"></div>
     <div class="wide"><label class="sr" for="sr-${x.id}">교실</label><input id="sr-${x.id}" class="in" data-subj="${x.id}" data-f="room" value="${esc(x.room)}" placeholder="교실 (예: 본관 3층 영어실)"><button class="btn fit" data-act="delSubj" data-id="${x.id}" aria-label="${esc(x.name)} 지우기">지우기</button></div></div>`).join('')}
-  <div class="btns"><button class="btn" data-act="addSubj">과목 더하기</button></div>
+  <div class="btns"><button class="btn" data-act="addSubj">과목 더하기</button><button class="btn" data-act="catalog">김포고 과목에서 고르기</button></div>
 
   <h2>교시 시각</h2>
   ${st.periods.map((pp, i) => `<div class="prow"><span>${i + 1}교시</span><label class="sr" for="ps-${i}">${i + 1}교시 시작</label><input id="ps-${i}" type="time" class="in" data-per="${i}" data-f="start" value="${pp.start}"><label class="sr" for="pe-${i}">${i + 1}교시 끝</label><input id="pe-${i}" type="time" class="in" data-per="${i}" data-f="end" value="${pp.end}"></div>`).join('')}
@@ -703,6 +717,13 @@ const A = {
   },
 
   // 설정
+  catalog() { openChild({ type: 'catalog', g: Math.max(0, CATALOG.findIndex(c => c.label.startsWith(S.settings.grade + '학년') && (S.settings.grade === 1 || c.label.endsWith(S.settings.semester + '학기')))) }); },
+  catGroup(el) { ctx.g = Number(el.dataset.i); renderSheet(); },
+  catAdd(el) {
+    const x = CATALOG[ctx.g || 0].items[Number(el.dataset.i)];
+    if (!change(() => S.subjects.push({ id: uid(), name: x[1], short: x[0], room: '', color: 'school' }))) return;
+    renderSheet(); toast(`${x[1]} 과목을 담았어요`);
+  },
   addSubj() {
     if (!change(() => S.subjects.push({ id: uid(), name: '새 과목', short: '새 과목', room: '', color: 'school' }))) return;
     renderSheet();
