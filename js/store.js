@@ -10,13 +10,16 @@ const DEFAULT_SUBJECTS = [
   ['통사', '통합사회1'], ['통과', '통합과학1'], ['과탐실', '과학탐구실험1'], ['체육', '체육1'],
   ['음악', '음악'], ['미술', '미술'], ['정보', '정보'], ['한문', '한문'],
   ['창체', '창체'], ['동아리', '동아리'], ['진로', '진로'],
+  // 김포고 1학년 2학기 시간표에서 확인: 통합사회·통합과학은 선생님 두 분이 A, B로 나눠 가르친다
+  ['통사A', '통합사회 A'], ['통사B', '통합사회 B'], ['통과A', '통합과학 A'], ['통과B', '통합과학 B'], ['특색', '특색'],
 ];
+const SUBJ_VER = 2;   // 기본 과목이 늘면 올린다. 옛 자료에는 빠진 과목만 덧붙인다
 
 const emptyTable = () => Array.from({ length: 5 }, () => Array(7).fill(null));
 
 export function defaultState() {
   return {
-    version: 1,
+    version: 1, subjVer: SUBJ_VER,
     settings: {
       grade: 1, semester: 1, classNo: '',
       periods: [
@@ -48,6 +51,10 @@ export function normalize(obj) {
   if (!s.timetable || typeof s.timetable !== 'object') s.timetable = d.timetable;
   for (const k of ['1', '2']) if (!Array.isArray(s.timetable[k])) s.timetable[k] = emptyTable();
   if (!s.overrides || typeof s.overrides !== 'object') s.overrides = {};
+  if (obj.subjVer !== SUBJ_VER) {
+    for (const x of d.subjects) if (!s.subjects.some(y => y.short === x.short || y.id === x.id)) s.subjects.push(x);
+    s.subjVer = SUBJ_VER;
+  }
   return s;
 }
 
