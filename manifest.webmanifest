@@ -1,13 +1,13 @@
 {
-  "name": "일정표",
-  "short_name": "일정표",
-  "description": "시간표, 숙제, 학원, 학사일정을 한곳에 적어 두는 일정표",
+  "name": "쉬는시간",
+  "short_name": "쉬는시간",
+  "description": "시간표, 숙제, 학원, 학사일정을 한곳에 적어 두고 쉬는 시간에 펴 보는 일정표",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f3f5ef",
-  "theme_color": "#21403a",
+  "theme_color": "#f3f5ef",
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],

@@ -57,7 +57,16 @@ function refocus(scope, key) {
 function cardHtml(c) {
   const cur = c.cur ? `<div class="cur"><span>${esc(c.cur.text)}</span><div class="bar"><i style="width:${Math.round(c.cur.progress * 100)}%"></i></div><span>${esc(c.cur.remain)}</span></div>` : '';
   const next = c.left || c.right ? `<div class="next"><span>${esc(c.left)}</span><span>${esc(c.right)}</span></div>` : '';
-  return `<section class="board" aria-label="지금 알림">${cur}<div class="lab">${esc(c.lab)}</div><div class="subj${c.bigText ? ' txt' : ''}">${esc(c.big)}</div>${next}${c.extra ? `<div class="extra">${esc(c.extra)}</div>` : ''}</section>`;
+  return `<section class="board" aria-label="지금 알림">${cur}<div class="lab">${esc(c.lab)}</div><div class="subj${c.bigText ? ' txt' : ''}">${esc(c.big)}</div>${next}${c.extra ? `<div class="extra">${esc(c.extra)}</div>` : ''}<div class="tray" aria-hidden="true"><span><i class="s"></i>학교</span><span><i class="a"></i>학원</span><span><i class="h"></i>숙제</span><span><i class="t"></i>수행·시험</span></div></section>`;
+}
+// 앞으로 일주일 동안 남은 것을 종류별로 센다
+function weekTiles(td) {
+  const end = addDays(td, 6);
+  const open = k => S.tasks.filter(t => !t.done && t.kind === k && t.due <= end).length;
+  let ac = 0;
+  for (let i = 0; i < 7; i++) ac += L.eventsOn(S, addDays(td, i)).length;
+  const tile = (c, name, n, unit) => `<button class="tile ${c}" data-act="tab" data-t="cal" aria-label="${name} ${n}${unit}, 달력에서 보기"><span>${name}</span><b>${n}<i>${unit}</i></b></button>`;
+  return `<h3>앞으로 일주일</h3><div class="tiles">${tile('h', '숙제', open('homework'), '개')}${tile('t', '수행평가', open('assessment'), '개')}${tile('a', '학원', ac, '번')}</div>`;
 }
 const ddayHtml = tag => `<span class="dday${tag.startsWith('D-') ? ' num' : ''}">${tag}</span>`;
 function taskLi(t, td) {
@@ -86,11 +95,12 @@ function hwBtnLabel(hw, sup) { return sup && hw ? '함께 저장' : sup ? '준�
 function renderToday() {
   const td = today(), now = new Date();
   const near = L.nearestSchool(S, td);
-  const subline = near ? (near.days === 0 ? `오늘은 ${near.name} 날이에요` : `${near.name}까지 ${near.days === 1 ? '하루' : near.days + '일'} 남았어요`) : '';
+  const subline = near ? (near.days === 0 ? `오늘은 ${near.name} 날이에요` : `${near.name}까지 ${near.days === 1 ? '하루' : near.days + '일'} 남았어요`) : (h => h < 12 ? '좋은 아침이에요' : h < 18 ? '오후도 차근차근 가요' : '오늘도 수고했어요')(now.getHours());
   let h = `<div class="head"><div><h1 class="date">${L.dayLabel(td)}</h1>${subline ? `<p class="sub">${esc(subline)}</p>` : ''}</div>
     <button class="icon" data-act="settings" aria-label="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="7.6" stroke-width="3.2" stroke-dasharray="3 2.97"/><circle cx="12" cy="12" r="5.6" stroke-width="2"/><circle cx="12" cy="12" r="2" stroke-width="2"/></svg></button></div>`;
   if (L.timetableEmpty(S)) h += firstBox();
   h += cardHtml(L.nextCard(S, now));
+  h += weekTiles(td);
 
   const list = L.todayList(S, td);
   h += `<h3>오늘 할 일</h3>`;
@@ -717,7 +727,7 @@ const A = {
   export() {
     const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = `일정표-자료-${today()}.json`;
+    a.href = URL.createObjectURL(blob); a.download = `쉬는시간-자료-${today()}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     toast('자료를 파일로 내보냈어요');
