@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>칠판 카드 시험</title>
+<link href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+<style>
+  .tp{max-width:420px;margin:0 auto;padding:22px 16px 40px;background:var(--paper)}
+  .tp h2{font:700 17px var(--display);margin:22px 2px 0}
+  .tp .meta{font-size:12px;color:var(--dim);margin:2px 2px 0}
+  .tp .ok{font-weight:600}
+  .tp pre{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dim);margin-top:6px}
+</style>
+</head>
+<body class="wbody">
+<main class="tp">
+  <h1 class="date">칠판 카드 시험</h1>
+  <p class="sub">예시 자료를 2027년 3월 15일 월요일 기준으로 만들고, 시각을 바꿔 가며 nextCard(state, now)를 불러요. 저장된 자료는 건드리지 않아요.</p>
+  <div id="out"></div>
+</main>
+<script type="module">
+import { nextCard } from './logic.js';
+import { exampleState } from './store.js';
+
+const base = '2027-03-15';
+const S = exampleState(base);
+const cases = [
+  ['등교 전', '2027-03-15T08:30', 'before'],
+  ['수업 중', '2027-03-15T10:20', 'class'],
+  ['쉬는 시간', '2027-03-15T11:00', 'break'],
+  ['점심 시간', '2027-03-15T12:10', 'break'],
+  ['마지막 교시 중', '2027-03-15T16:10', 'after'],
+  ['마지막 교시 뒤', '2027-03-15T17:00', 'after'],
+  ['저녁', '2027-03-15T21:30', 'evening'],
+  ['주말', '2027-03-20T10:00', 'noclass'],
+];
+const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+let html = '';
+for (const [name, at, want] of cases) {
+  const c = nextCard(S, new Date(at));
+  const cur = c.cur ? `<div class="cur"><span>${esc(c.cur.text)}</span><div class="bar"><i style="width:${Math.round(c.cur.progress * 100)}%"></i></div><span>${esc(c.cur.remain)}</span></div>` : '';
+  html += `<h2>${name}</h2><p class="meta">${at.replace('T', ' ')}, 기대 ${want}, 결과 ${c.mode} <span class="ok">${c.mode === want ? '맞아요' : '달라요'}</span></p>
+    <section class="board">${cur}<div class="lab">${esc(c.lab)}</div><div class="subj${c.bigText ? ' txt' : ''}">${esc(c.big)}</div>${c.left || c.right ? `<div class="next"><span>${esc(c.left)}</span><span>${esc(c.right)}</span></div>` : ''}${c.extra ? `<div class="extra">${esc(c.extra)}</div>` : ''}</section>
+    <pre>${esc(JSON.stringify(c))}</pre>`;
+}
+document.getElementById('out').innerHTML = html;
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "name": "일정표",
+  "short_name": "일정표",
+  "description": "시간표, 숙제, 학원, 학사일정을 한곳에 적어 두는 일정표",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5ef",
+  "theme_color": "#21403a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    {
+      "name": "한눈에 보기",
+      "short_name": "한눈에 보기",
+      "description": "다음 수업과 할 일 두 줄",
+      "url": "./widget.html",
+      "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ]
+}
