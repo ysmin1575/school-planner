@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<clipPath id="sky"><rect width="512" height="336"/></clipPath>
-<rect width="512" height="512" rx="0" fill="#21403a"/>
-<g transform="translate(256 256) scale(0.86) translate(-256 -256)">
-<path clip-path="url(#sky)" fill="#f6ea8c" fill-rule="evenodd" d="M256 122 a124 124 0 1 0 0.01 0 Z M256 184 a62 62 0 1 1 -0.01 0 Z"/>
-<rect x="92" y="336" width="328" height="58" rx="16" fill="#eef2e6"/>
-</g></svg>

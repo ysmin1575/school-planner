@@ -274,7 +274,7 @@ function deviceNotify(al) {
   if (!fresh.length) return;
   sessionStorage.setItem(key, sent.concat(fresh.map(t => t.id)).join(','));
   const body = al.map(t => t.title).join(', ');
-  const opts = { body, tag: 'supply-' + today(), icon: 'icon.svg' };
+  const opts = { body, tag: 'supply-' + today(), icon: 'icon-192.png' };
   if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification('내일 준비물이 있어요', opts)).catch(() => {});
   else { try { new Notification('내일 준비물이 있어요', opts); } catch (e) { /* 이 기기는 서비스 워커로만 알림 가능 */ } }
 }
