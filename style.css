@@ -217,11 +217,19 @@ h3{display:table;padding:0 4px;background:linear-gradient(transparent 58%,var(--
 .tray span{display:inline-flex;align-items:center;gap:5px;opacity:.9}
 .tray i{width:16px;height:7px;border-radius:2px 3px 3px 2px;transform:rotate(-8deg)}
 .tray i.s{background:var(--school)}.tray i.a{background:var(--academy)}.tray i.h{background:var(--home)}.tray i.t{background:var(--test)}
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.tile{border-radius:16px;padding:10px 12px 8px;min-height:72px;display:flex;flex-direction:column;justify-content:space-between;font-size:12.5px;font-weight:500}
-.tile.h{background:var(--home)}.tile.t{background:var(--test)}.tile.a{background:var(--academy)}
-.tile b{font:700 26px/1 var(--display)}
-.tile b i{font:500 12px var(--body);margin-left:2px}
-.firstbox{border:0;background:var(--home);border-radius:16px;padding:14px 16px}
-.firstbox .btn:not(.main){background:var(--sheet)}
-.empty{background:var(--sheet);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.board .note{font-size:13px;opacity:.85;margin-top:2px}
+.board .btn{border-color:var(--chalk)}
+.board .btn.main{background:var(--chalk);color:var(--board)}
+.board :focus-visible{outline-color:var(--chalk)}
+.wstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1.5px solid var(--board);border-bottom:1px solid var(--line)}
+.wd{min-height:72px;padding:7px 0 8px;display:flex;flex-direction:column;align-items:center;gap:2px;border-left:1px dashed var(--line)}
+.wd:first-child{border-left:0}
+.wd small{font-size:11.5px;color:var(--dim)}
+.wd b{font:700 17px/28px var(--display);width:28px;height:28px;text-align:center;font-variant-numeric:tabular-nums}
+.wd.off b{color:var(--dim)}
+.wd.now b{color:var(--board);border:1.5px solid var(--board);border-radius:52% 46% 50% 47%;line-height:25px}
+.wd .mk{display:flex;gap:2px;justify-content:center;flex-wrap:wrap;min-height:5px;padding:0 3px}
+.wd .mk i{width:9px;height:5px;border-radius:2px 1px 2px 1px}
+.mk i.s{background:var(--school)}.mk i.a{background:var(--academy)}.mk i.h{background:var(--home)}.mk i.t{background:var(--test)}
+.wsum{font-size:13px;margin-top:10px;line-height:2;color:var(--dim)}
+.wsum .hl{color:var(--board)}

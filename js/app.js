@@ -57,16 +57,29 @@ function refocus(scope, key) {
 function cardHtml(c) {
   const cur = c.cur ? `<div class="cur"><span>${esc(c.cur.text)}</span><div class="bar"><i style="width:${Math.round(c.cur.progress * 100)}%"></i></div><span>${esc(c.cur.remain)}</span></div>` : '';
   const next = c.left || c.right ? `<div class="next"><span>${esc(c.left)}</span><span>${esc(c.right)}</span></div>` : '';
-  return `<section class="board" aria-label="지금 알림">${cur}<div class="lab">${esc(c.lab)}</div><div class="subj${c.bigText ? ' txt' : ''}">${esc(c.big)}</div>${next}${c.extra ? `<div class="extra">${esc(c.extra)}</div>` : ''}<div class="tray" aria-hidden="true"><span><i class="s"></i>학교</span><span><i class="a"></i>학원</span><span><i class="h"></i>숙제</span><span><i class="t"></i>수행·시험</span></div></section>`;
+  return `<section class="board" aria-label="지금 알림">${cur}<div class="lab">${esc(c.lab)}</div><div class="subj${c.bigText ? ' txt' : ''}">${esc(c.big)}</div>${next}${c.extra ? `<div class="extra">${esc(c.extra)}</div>` : ''}${TRAY}</section>`;
 }
-// 앞으로 일주일 동안 남은 것을 종류별로 센다
-function weekTiles(td) {
-  const end = addDays(td, 6);
-  const open = k => S.tasks.filter(t => !t.done && t.kind === k && t.due <= end).length;
-  let ac = 0;
-  for (let i = 0; i < 7; i++) ac += L.eventsOn(S, addDays(td, i)).length;
-  const tile = (c, name, n, unit) => `<button class="tile ${c}" data-act="tab" data-t="cal" aria-label="${name} ${n}${unit}, 달력에서 보기"><span>${name}</span><b>${n}<i>${unit}</i></b></button>`;
-  return `<h3>앞으로 일주일</h3><div class="tiles">${tile('h', '숙제', open('homework'), '개')}${tile('t', '수행평가', open('assessment'), '개')}${tile('a', '학원', ac, '번')}</div>`;
+const TRAY = `<div class="tray" aria-hidden="true"><span><i class="s"></i>학교</span><span><i class="a"></i>학원</span><span><i class="h"></i>숙제</span><span><i class="t"></i>수행·시험</span></div>`;
+const firstBoard = () => `<section class="board" aria-label="처음 안내"><div class="lab">아직 빈 칠판이에요</div><div class="subj txt">시간표를 채워 보세요</div><p class="note">칸을 눌러 과목을 넣거나, 예시 자료로 먼저 둘러볼 수 있어요.</p><div class="btns"><button class="btn" data-act="goEdit">시간표 고치기</button><button class="btn main" data-act="example">예시로 채우기</button></div>${TRAY}</section>`;
+// 앞으로 일주일: 날짜 일곱 칸에 그날 있는 것을 형광펜 토막으로 찍고, 아래에 한 줄로 센다
+function weekStrip(td) {
+  const spans = L.schoolSpans(S), n = { h: 0, t: 0, a: 0 };
+  let cells = '';
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(td, i), dow = L.dowOf(d), ks = [], names = [];
+    for (const s of spans) if (s.from <= d && d <= s.to) { ks.push('s'); names.push(s.name); }
+    for (const e of L.eventsOn(S, d)) { ks.push('a'); names.push(e.title); n.a++; }
+    for (const t of S.tasks) if (!t.done && (t.due === d || (i === 0 && t.due < d))) {
+      const k = KIND_HL[t.kind]; ks.push(k); names.push(t.title); if (k in n) n[k]++;
+    }
+    const marks = ['s', 'a', 'h', 't'].filter(k => ks.includes(k)).map(k => `<i class="${k}"></i>`).join('');
+    cells += `<button class="wd${i === 0 ? ' now' : ''}${dow === 0 || dow === 6 ? ' off' : ''}" data-act="goDate" data-d="${d}" aria-label="${L.dayLabel(d)}${i === 0 ? ', 오늘' : ''}${names.length ? ', ' + esc(names.join(', ')) : ', 일정 없음'}"><small>${DOW[dow]}</small><b>${parseYmd(d).getDate()}</b><span class="mk">${marks}</span></button>`;
+  }
+  const parts = [];
+  if (n.h) parts.push(`<span class="hl h">숙제 ${n.h}개</span>`);
+  if (n.t) parts.push(`<span class="hl t">수행평가 ${n.t}개</span>`);
+  if (n.a) parts.push(`<span class="hl a">학원 ${n.a}번</span>`);
+  return `<h3>앞으로 일주일</h3><div class="wstrip">${cells}</div><p class="wsum">${parts.length ? parts.join(' ') : '일주일 동안 적어 둔 일정이 없어요.'}</p>`;
 }
 const ddayHtml = tag => `<span class="dday${tag.startsWith('D-') ? ' num' : ''}">${tag}</span>`;
 function taskLi(t, td) {
@@ -95,12 +108,11 @@ function hwBtnLabel(hw, sup) { return sup && hw ? '함께 저장' : sup ? '준�
 function renderToday() {
   const td = today(), now = new Date();
   const near = L.nearestSchool(S, td);
-  const subline = near ? (near.days === 0 ? `오늘은 ${near.name} 날이에요` : `${near.name}까지 ${near.days === 1 ? '하루' : near.days + '일'} 남았어요`) : (h => h < 12 ? '좋은 아침이에요' : h < 18 ? '오후도 차근차근 가요' : '오늘도 수고했어요')(now.getHours());
+  const subline = near ? (near.days === 0 ? `오늘은 ${near.name} 날이에요` : `${near.name}까지 ${near.days === 1 ? '하루' : near.days + '일'} 남았어요`) : '';
   let h = `<div class="head"><div><h1 class="date">${L.dayLabel(td)}</h1>${subline ? `<p class="sub">${esc(subline)}</p>` : ''}</div>
     <button class="icon" data-act="settings" aria-label="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="7.6" stroke-width="3.2" stroke-dasharray="3 2.97"/><circle cx="12" cy="12" r="5.6" stroke-width="2"/><circle cx="12" cy="12" r="2" stroke-width="2"/></svg></button></div>`;
-  if (L.timetableEmpty(S)) h += firstBox();
-  h += cardHtml(L.nextCard(S, now));
-  h += weekTiles(td);
+  h += L.timetableEmpty(S) ? firstBoard() : cardHtml(L.nextCard(S, now));
+  h += weekStrip(td);
 
   const list = L.todayList(S, td);
   h += `<h3>오늘 할 일</h3>`;
@@ -586,6 +598,7 @@ const A = {
     setSel(ymd(d)); render();
   },
   selDate(el) { setSel(el.dataset.d); render(); },
+  goDate(el) { ui.tab = 'cal'; setSel(el.dataset.d); render(); $('#screen').scrollTop = 0; },
 
   // 메모
   memo(el) { openChild({ type: 'memo', id: el.dataset.id, vals: {} }); },
@@ -727,7 +740,7 @@ const A = {
   export() {
     const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = `쉬는시간-자료-${today()}.json`;
+    a.href = URL.createObjectURL(blob); a.download = `오늘칠판-자료-${today()}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     toast('자료를 파일로 내보냈어요');
