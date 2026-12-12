@@ -20,7 +20,7 @@ button{background:none;border:0;cursor:pointer;text-align:inherit}
 .scr{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:22px 16px 24px}
 .date{font-family:var(--display);font-weight:700;font-size:27px;line-height:1.15}
 .sub{color:var(--dim);margin-top:2px}
-h3{font-family:var(--display);font-weight:700;font-size:17px;margin:20px 2px 8px}
+h2:not(.ttl){font-family:var(--display);font-weight:700;font-size:17px;margin:20px 2px 8px}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .icon{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;flex:none;margin:-8px -8px 0 0}
 .icon svg{width:24px;height:24px}
@@ -211,7 +211,7 @@ a.btn.main{color:var(--chalk)}
 @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;scroll-behavior:auto !important}}
 
 /* 색 보강: 제목 형광펜 줄, 분필 받침, 일주일 타일 */
-h3{display:table;padding:0 4px;background:linear-gradient(transparent 58%,var(--home) 58%);border-radius:2px}
+h2:not(.ttl){display:table;padding:0 4px;background:linear-gradient(transparent 58%,var(--home) 58%);border-radius:2px}
 .board{padding-bottom:0;overflow:hidden}
 .tray{display:flex;gap:12px;flex-wrap:wrap;margin:14px -18px 0;padding:9px 18px;background:rgba(238,242,230,.1);border-top:1px solid rgba(238,242,230,.22);font-size:11.5px}
 .tray span{display:inline-flex;align-items:center;gap:5px;opacity:.9}
@@ -233,3 +233,18 @@ h3{display:table;padding:0 4px;background:linear-gradient(transparent 58%,var(--
 .mk i.s{background:var(--school)}.mk i.a{background:var(--academy)}.mk i.h{background:var(--home)}.mk i.t{background:var(--test)}
 .wsum{font-size:13px;margin-top:10px;line-height:2;color:var(--dim)}
 .wsum .hl{color:var(--board)}
+
+/* 웹 화면 지침 점검 반영 */
+#app{padding-top:env(safe-area-inset-top)}
+.nav{margin-bottom:max(12px,env(safe-area-inset-bottom))}
+.sheetup{overscroll-behavior:contain;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+button,a,input,select,textarea{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.btn:active,.pill:active,.chip:active,.wd:active,.day:active,.memo1:active,.memo:active,.icon:active{background-color:var(--soft)}
+.btn.main:active{background-color:#2f554d}
+.board .btn:active{background-color:rgba(238,242,230,.15)}
+.board .btn.main:active{background-color:#d6dccd}
+.tab:active{background-color:rgba(238,242,230,.15)}
+.plus:active{background-color:#eedd6a}
+.date,h2{text-wrap:balance}
+.dday,.day,.board .subj,.board .next,.week .d b{font-variant-numeric:tabular-nums}
+.board .next span:first-child{min-width:0;overflow-wrap:anywhere}

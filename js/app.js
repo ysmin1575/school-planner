@@ -79,7 +79,7 @@ function weekStrip(td) {
   if (n.h) parts.push(`<span class="hl h">숙제 ${n.h}개</span>`);
   if (n.t) parts.push(`<span class="hl t">수행평가 ${n.t}개</span>`);
   if (n.a) parts.push(`<span class="hl a">학원 ${n.a}번</span>`);
-  return `<h3>앞으로 일주일</h3><div class="wstrip">${cells}</div><p class="wsum">${parts.length ? parts.join(' ') : '일주일 동안 적어 둔 일정이 없어요.'}</p>`;
+  return `<h2>앞으로 일주일</h2><div class="wstrip">${cells}</div><p class="wsum">${parts.length ? parts.join(' ') : '일주일 동안 적어 둔 일정이 없어요.'}</p>`;
 }
 const ddayHtml = tag => `<span class="dday${tag.startsWith('D-') ? ' num' : ''}">${tag}</span>`;
 function taskLi(t, td) {
@@ -115,7 +115,7 @@ function renderToday() {
   h += weekStrip(td);
 
   const list = L.todayList(S, td);
-  h += `<h3>오늘 할 일</h3>`;
+  h += `<h2>오늘 할 일</h2>`;
   h += list.length ? `<ul class="todo">${list.map(t => taskLi(t, td)).join('')}</ul>` : `<p class="empty">오늘과 내일까지 할 일이 없어요.</p>`;
 
   const ov = L.overlapOn(S, td);
@@ -128,7 +128,7 @@ function renderToday() {
   if (r) h += `<div class="ribbon"><span class="rtxt">학사일정 <b>${esc(r.name)}</b> ${spanText(r)}</span>${ddayHtml(r.days ? 'D-' + r.days : '오늘')}</div>`;
 
   const memos = S.memos.filter(m => m.date === td).sort((a, b) => b.updatedAt - a.updatedAt);
-  h += `<h3>오늘 메모</h3>`;
+  h += `<h2>오늘 메모</h2>`;
   h += memos.length ? memos.map(m => memoBtn(m)).join('') : `<button class="memo1 write" data-act="newMemo">오늘 메모 쓰기</button>`;
   return h;
 }
@@ -188,7 +188,7 @@ function renderWeek() {
 
   // 방과 후 줄에서만 끝의 "학원"을 뺀다
   const shortTitle = e => e.title.replace(/\s*학원$/, '').trim() || e.title;
-  h += `<h3>방과 후</h3><div class="after"><span class="rowlab">저녁</span>`;
+  h += `<h2>방과 후</h2><div class="after"><span class="rowlab">저녁</span>`;
   h += days.map(d => `<div class="col">${L.eventsOn(S, d).map(e => `<span class="blk a" title="${esc(e.title)}"><span class="bt">${esc(shortTitle(e))}</span><small>${clockShort(e.start)}</small></span>`).join('')}</div>`).join('');
   h += `<span class="rowlab">마감</span>`;
   h += days.map(d => { const n = L.openTasksDue(S, d).length; return n ? `<span class="due"><b>${n}</b>건</span>` : '<span></span>'; }).join('');
@@ -218,7 +218,7 @@ function renderCal() {
     if (d === ui.sel) cls += ' sel';
     if (has(d)) { cls += ' ex'; if (!has(addDays(d, -1)) || i % 7 === 0) cls += ' first'; if (!has(addDays(d, 1)) || i % 7 === 6) cls += ' last'; }
     const names = L.schoolOn(S, d).map(e => e.name).join(', ');
-    h += `<button class="day ${cls}" data-act="selDate" data-d="${d}" aria-pressed="${d === ui.sel}" aria-label="${L.monthDay(d)}${d === td ? ', 오늘' : ''}${names ? ', ' + esc(names) : ''}${kinds.length ? `, 일정 ${kinds.length}개` : ''}"><span>${parseYmd(d).getDate()}</span>${dots.length ? `<div class="dots">${dots.map(k => `<i class="${k}"></i>`).join('')}</div>` : ''}</button>`;
+    h += `<button class="day ${cls}" data-act="selDate" data-d="${d}" aria-pressed="${d === ui.sel}" aria-label="${L.monthDay(d)}${d === td ? ', 오늘' : ''}${names ? ', ' + esc(names) : ''}${kinds.length ? `, 일정 ${kinds.length}개` : ''}"><span>${parseYmd(d).getDate()}</span>${dots.length ? `<span class="dots">${dots.map(k => `<i class="${k}"></i>`).join('')}</span>` : ''}</button>`;
   }
   h += `</div>`;
 
@@ -330,6 +330,13 @@ function finish(target) {
   if (target) { ctx = target; renderSheet(true); render(); } else closeSheet();
 }
 function goBack() { finish(ctx && ctx.back); }
+// 바깥을 누르거나 Esc로 닫을 때, 쓰던 글이 있으면 먼저 묻는다
+function softBack() {
+  const dirty = [...$('#sheet').querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea')].some(e => e.value !== e.defaultValue);
+  if (ctx.type === 'confirm' || !(dirty || ctx.dirty)) { goBack(); return; }
+  const me = ctx; me.dirty = true;   // 확인 창에서 돌아와 다시 그려도 쓰던 글이 있었다는 걸 기억한다
+  ask('쓰던 내용을 버릴까요?', '저장하지 않은 글은 사라져요.', '버리고 닫기', () => finish(me.back));
+}
 
 function renderSheet(fresh) {
   const box = $('#sheet');
@@ -381,8 +388,8 @@ function cellSheet() {
   if (s.subjectId) {
     const tasks = S.tasks.filter(t => !t.done && t.subjectId === s.subjectId).sort((a, b) => (a.due < b.due ? -1 : 1));
     const memos = S.memos.filter(m => m.subjectId === s.subjectId).sort((a, b) => b.updatedAt - a.updatedAt);
-    if (tasks.length) h += `<div class="list"><h3>${esc(s.name)} 안 끝난 할 일</h3><ul class="todo">${tasks.map(t => taskLi(t, td)).join('')}</ul></div>`;
-    if (memos.length) h += `<div class="list"><h3>${esc(s.name)} 메모</h3>${memos.map(m => memoBtn(m)).join('')}</div>`;
+    if (tasks.length) h += `<div class="list"><h2>${esc(s.name)} 안 끝난 할 일</h2><ul class="todo">${tasks.map(t => taskLi(t, td)).join('')}</ul></div>`;
+    if (memos.length) h += `<div class="list"><h2>${esc(s.name)} 메모</h2>${memos.map(m => memoBtn(m)).join('')}</div>`;
   }
   return h;
 }
@@ -466,12 +473,12 @@ function settingsSheet() {
     : Notification.permission === 'granted' ? '기기 알림이 허용되어 있어요.'
     : Notification.permission === 'denied' ? '기기 알림이 막혀 있어요. 브라우저 설정에서 풀 수 있어요.' : '아직 기기 알림을 허용하지 않았어요.';
   return `<div class="shead"><h2 class="ttl" id="sheetTitle" tabindex="-1">설정</h2><button class="btn fit" data-act="close">닫기</button></div>
-  <h3>학교</h3>
+  <h2>학교</h2>
   <div class="two"><div class="field"><label for="set-grade">학년</label>${sel('grade', [[1, '1학년'], [2, '2학년'], [3, '3학년']], st.grade)}</div>
   <div class="field"><label for="set-semester">학기</label>${sel('semester', [[1, '1학기'], [2, '2학기']], st.semester)}</div></div>
   <div class="field"><label for="set-classNo">반</label><input id="set-classNo" class="in" data-set="classNo" inputmode="numeric" value="${esc(st.classNo)}" placeholder="예: 3"><small>아직 모르면 비워 두어도 돼요</small></div>
 
-  <h3>과목</h3>
+  <h2>과목</h2>
   <p class="help">시간표에 쓸 약칭은 세 글자 이내가 잘 보여요.</p>
   ${S.subjects.map(x => `<div class="subrow">
     <div><label class="sr" for="sn-${x.id}">과목 이름</label><input id="sn-${x.id}" class="in" data-subj="${x.id}" data-f="name" value="${esc(x.name)}" placeholder="과목 이름"></div>
@@ -479,24 +486,24 @@ function settingsSheet() {
     <div class="wide"><label class="sr" for="sr-${x.id}">교실</label><input id="sr-${x.id}" class="in" data-subj="${x.id}" data-f="room" value="${esc(x.room)}" placeholder="교실 (예: 본관 3층 영어실)"><button class="btn fit" data-act="delSubj" data-id="${x.id}" aria-label="${esc(x.name)} 지우기">지우기</button></div></div>`).join('')}
   <div class="btns"><button class="btn" data-act="addSubj">과목 더하기</button></div>
 
-  <h3>교시 시각</h3>
+  <h2>교시 시각</h2>
   ${st.periods.map((pp, i) => `<div class="prow"><span>${i + 1}교시</span><label class="sr" for="ps-${i}">${i + 1}교시 시작</label><input id="ps-${i}" type="time" class="in" data-per="${i}" data-f="start" value="${pp.start}"><label class="sr" for="pe-${i}">${i + 1}교시 끝</label><input id="pe-${i}" type="time" class="in" data-per="${i}" data-f="end" value="${pp.end}"></div>`).join('')}
   <div class="field"><label for="set-lunchAfter">점심 시간</label>${sel('lunchAfter', st.periods.map((_, i) => [i + 1, `${i + 1}교시 뒤`]), st.lunchAfter)}</div>
 
-  <h3>요일별 교시 수</h3>
+  <h2>요일별 교시 수</h2>
   <div class="dayn">${[1, 2, 3, 4, 5].map(d => `<div><label for="ppd-${d}" style="display:block">${DOW[d]}</label><select id="ppd-${d}" class="in" data-ppd="${d}">${st.periods.map((_, i) => i + 1).concat([0]).map(n => `<option value="${n}" ${Number(st.periodsPerDay[d]) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`).join('')}</div>
 
-  <h3>학사일정 받아 오기</h3>
-  <div class="field"><label for="set-neisKey">나이스 인증키</label><input id="set-neisKey" class="in" data-set="neisKey" value="${esc(st.neisKey)}" placeholder="없어도 돼요" autocomplete="off"><small>인증키가 없으면 한 번에 5건만 받아 와요. 나이스 교육정보 개방 포털에서 받을 수 있어요.</small></div>
+  <h2>학사일정 받아 오기</h2>
+  <div class="field"><label for="set-neisKey">나이스 인증키</label><input id="set-neisKey" class="in" data-set="neisKey" value="${esc(st.neisKey)}" placeholder="없어도 돼요" autocomplete="off" spellcheck="false" autocapitalize="off"><small>인증키가 없으면 한 번에 5건만 받아 와요. 나이스 교육정보 개방 포털에서 받을 수 있어요.</small></div>
   <div class="btns"><button class="btn main" data-act="sync" id="syncBtn">지금 받아 오기</button></div>
   <p class="result" aria-live="polite">${S.sync.lastResult ? esc(S.sync.lastResult) : '아직 받아 온 적이 없어요.'}</p>
 
-  <h3>준비물 알림</h3>
+  <h2>준비물 알림</h2>
   <div class="field"><label for="set-supplyAlarm">전날 알림 시각</label><input id="set-supplyAlarm" type="time" class="in" data-set="supplyAlarm" value="${esc(st.supplyAlarm)}"><small>이 시각이 지나 앱을 열면 화면 위에 띠로 알려 줘요. 시험판은 앱을 열어 둔 동안에만 알려 줘요.</small></div>
   <div class="btns"><button class="btn" data-act="notifyPerm">알림 허용</button></div>
   <p class="result">${perm}</p>
 
-  <h3>자료</h3>
+  <h2>자료</h2>
   <div class="btns"><button class="btn" data-act="export">내보내기</button><button class="btn" data-act="import">가져오기</button></div>
   <small class="help">내보내기는 모든 자료를 JSON 파일로 저장해요. 가져오기는 그 파일로 지금 자료를 바꿔요.</small>
   <div class="btns"><button class="btn" data-act="example">예시로 채우기</button><button class="btn" data-act="wipe">전부 지우기</button></div>
@@ -767,14 +774,14 @@ function setOverride(o) {
 /* ---------- 이어 붙이기 ---------- */
 document.addEventListener('click', e => {
   const veil = e.target.classList && e.target.classList.contains('veil');
-  if (veil) { goBack(); return; }
+  if (veil) { softBack(); return; }
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
   const fn = A[el.dataset.act];
   if (fn) fn(el, e);
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && ctx) goBack();
+  if (e.key === 'Escape' && ctx) softBack();
 });
 document.addEventListener('input', e => {
   const id = e.target.id;
