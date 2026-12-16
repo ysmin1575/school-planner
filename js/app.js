@@ -395,7 +395,24 @@ function deviceNotify(al) {
   if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification('내일 준비물이 있어요', opts)).catch(() => {});
   else { try { new Notification('내일 준비물이 있어요', opts); } catch (e) { /* 이 기기는 서비스 워커로만 알림 가능 */ } }
 }
+// 뒤로가기: 열린 창이 있으면 그 창부터 닫고, 다른 화면이면 오늘로 돌아온다. 오늘 화면에서 누르면 앱이 닫힌다.
+// 돌아올 곳이 있는 동안에만 기록에 받침 한 칸을 깔아 둔다.
+let skipPop = false;
+function syncBack() {
+  const need = !!ctx || (!PM && ui.tab !== 'today');
+  const has = !!(history.state && history.state.g);
+  if (need && !has) history.pushState({ g: 1 }, '');
+  else if (!need && has && !skipPop) { skipPop = true; history.back(); }
+}
+window.addEventListener('popstate', () => {
+  if (skipPop) { skipPop = false; syncBack(); return; }
+  if (/^#p=/.test(location.hash)) return;
+  if (ctx) softBack();
+  else if (!PM && ui.tab !== 'today') { ui.tab = 'today'; ui.edit = false; render(); }
+  syncBack();
+});
 function render() {
+  syncBack();
   const scr = $('#screen');
   const top = scr.scrollTop;
   const tab = PM ? 'parent' : ui.tab;
@@ -459,6 +476,7 @@ function softBack() {
 }
 
 function renderSheet(fresh) {
+  syncBack();
   const box = $('#sheet');
   if (!ctx) { box.innerHTML = ''; setInert(false); return; }
   const old = box.querySelector('.sheetup');
