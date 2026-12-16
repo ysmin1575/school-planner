@@ -635,7 +635,7 @@ function settingsSheet() {
   <div class="dayn">${[1, 2, 3, 4, 5].map(d => `<div><label for="ppd-${d}" style="display:block">${DOW[d]}</label><select id="ppd-${d}" class="in" data-ppd="${d}">${st.periods.map((_, i) => i + 1).concat([0]).map(n => `<option value="${n}" ${Number(st.periodsPerDay[d]) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`).join('')}</div>
 
   <h2>학사일정 받아 오기</h2>
-  <div class="field"><label for="set-neisKey">나이스 인증키</label><input id="set-neisKey" class="in" data-set="neisKey" value="${esc(st.neisKey)}" placeholder="없어도 돼요" autocomplete="off" spellcheck="false" autocapitalize="off"><small>인증키가 없으면 한 번에 5건만 받아 와요. 나이스 교육정보 개방 포털에서 받을 수 있어요.</small></div>
+  <div class="field"><label for="set-neisKey">나이스 인증키</label><input id="set-neisKey" class="in" data-set="neisKey" value="${esc(st.neisKey)}" placeholder="없어도 돼요" autocomplete="off" spellcheck="false" autocapitalize="off"><small>인증키가 없으면 한 번에 5건만 받아 와요. 나이스 교육정보 개방 포털에서 받을 수 있어요. 한 번 받아 오면 그 뒤로는 앱을 열 때 하루에 한 번 저절로 받아 와요.</small></div>
   <div class="btns"><button class="btn main" data-act="sync" id="syncBtn">지금 받아 오기</button></div>
   <p class="result" aria-live="polite">${S.sync.lastResult ? esc(S.sync.lastResult) : '아직 받아 온 적이 없어요.'}</p>
 
@@ -1066,6 +1066,22 @@ function tick() {
 }
 
 // 주소의 코드나 저장해 둔 코드가 있으면 부모님 모드로 연다
+// 학사일정을 하루에 한 번 저절로 받아 온다. 인증키가 있거나 한 번이라도 받아 본 사람만. 실패하면 조용히 두고 한 시간 뒤에 다시.
+let autoTry = 0;
+async function autoSync() {
+  const now = Date.now(), DAY = 24 * 3600000;
+  if (PM || !(S.settings.neisKey || S.sync.lastAt) || now - (S.sync.lastAt || 0) < DAY || now - autoTry < 3600000) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  autoTry = now;
+  const r = await fetchSchool(S.settings);
+  if (!r.ok || PM) return;
+  const n = new Date();
+  change(() => {
+    S.school = S.school.filter(e => e.source !== 'neis').concat(r.rows);
+    S.sync = { lastAt: n.getTime(), lastResult: `${L.monthDay(ymd(n))} ${clock(`${n.getHours()}:${n.getMinutes()}`)}에 ${r.rows.length}건을 저절로 받았어요.${S.settings.neisKey ? '' : ' 인증키가 없어서 5건까지만 받았어요.'}` };
+  });
+  if (!ctx) render(); else if (ctx.type === 'settings') renderSheet();
+}
 async function boot() {
   if (!(await fromHash())) {
     const rec = loadParent(), short = rec && normShort(rec.code);
@@ -1074,11 +1090,12 @@ async function boot() {
     render();
   }
   if (SH) pushUp();   // 앱을 열 때도 한 번 올린다
+  autoSync();
   setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
 }
 boot();
 window.addEventListener('hashchange', fromHash);
 // 부모님 화면: 다시 보일 때와 5분마다 새로 받는다
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pRefresh(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { pRefresh(); autoSync(); } });
 setInterval(pRefresh, 5 * 60000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
