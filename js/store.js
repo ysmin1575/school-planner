@@ -30,6 +30,7 @@ export function defaultState() {
       periodsPerDay: { 1: 7, 2: 7, 3: 7, 4: 7, 5: 5 },
       supplyAlarm: '20:00',
       neisKey: '', neisOffice: 'J10', neisSchool: '7530058',
+      shareName: '',
     },
     subjects: DEFAULT_SUBJECTS.map(([short, name], i) => ({ id: 's' + (i + 1), name, short, room: '', color: 'school' })),
     timetable: { 1: emptyTable(), 2: emptyTable() },
@@ -67,10 +68,33 @@ export function load() {
 }
 export function save(state) { localStorage.setItem(KEY, JSON.stringify(state)); }
 
+// 부모님 모드로 받은 코드. 학생 자료(KEY)와 따로 둔다.
+// { code, data, fetched }: 짧은 코드면 마지막으로 받은 일정과 받은 때도 둔다. 긴 코드는 { code }만.
+export const PARENT_KEY = 'planner.parent.v1';
+export function loadParent() {
+  try {
+    const raw = localStorage.getItem(PARENT_KEY);
+    if (!raw) return null;
+    if (raw[0] !== '{') return { code: raw, data: null, fetched: 0 };   // 예전에는 긴 코드 글자열만 저장했다
+    const o = JSON.parse(raw);
+    return o && typeof o.code === 'string' ? { code: o.code, data: o.data || null, fetched: o.fetched || 0 } : null;
+  } catch (e) { return null; }
+}
+export function saveParent(rec) { localStorage.setItem(PARENT_KEY, JSON.stringify(rec)); }
+export function clearParentCode() { try { localStorage.removeItem(PARENT_KEY); } catch (e) { /* 지우지 못해도 화면은 나간다 */ } }
+
+// 학생이 켠 실시간 공유: { code, key, lastAt, fail, gone }. 학생 자료(KEY)와 따로 둔다.
+export const SHARE_KEY = 'planner.share.v1';
+export function loadShare() {
+  try { const o = JSON.parse(localStorage.getItem(SHARE_KEY) || 'null'); return o && o.code && o.key ? o : null; } catch (e) { return null; }
+}
+export function saveShare(sh) { try { localStorage.setItem(SHARE_KEY, JSON.stringify(sh)); return true; } catch (e) { return false; } }
+export function clearShare() { try { localStorage.removeItem(SHARE_KEY); } catch (e) { /* 넘어간다 */ } }
+
 // 예시 자료: 오늘 날짜 기준 상대 날짜
 export function exampleState(today, keep) {
   const s = defaultState();
-  if (keep) s.settings = { ...s.settings, neisKey: keep.settings.neisKey || '' };
+  if (keep) s.settings = { ...s.settings, neisKey: keep.settings.neisKey || '', shareName: keep.settings.shareName || '' };
   const id = n => s.subjects.find(x => x.short === n).id;
   const rooms = { 영어: '본관 3층 영어실', 통과: '과학관 2층 과학실', 과탐실: '과학관 1층 실험실', 체육: '운동장', 음악: '예술관 음악실', 정보: '본관 4층 컴퓨터실' };
   s.subjects.forEach(x => { x.room = rooms[x.short] || '우리 반 교실'; });

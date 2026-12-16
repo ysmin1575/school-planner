@@ -261,3 +261,33 @@ function noClassCard(state, today) {
     right: up.length ? dueTag(up[0], today) : '', extra,
   };
 }
+
+// 받침이 있으면 '이에요', 없으면 '예요' (한글이 아니면 '예요')
+export function ieyo(w) {
+  const c = String(w).trim().slice(-1).charCodeAt(0) - 0xAC00;
+  return c >= 0 && c <= 11171 && c % 28 ? '이에요' : '예요';
+}
+// 부모님 모드 칠판 카드: "{이름} 님은 지금" + "3교시 수학 수업 중이에요"
+// state는 부호를 푼 자료(name이 들어 있다). 돌려주는 모양은 nextCard와 같다.
+export function parentCard(state, now) {
+  const today = ymd(now), m = nowMin(now);
+  const lab = `${state.name} 님은 지금`;
+  const say = w => w + ieyo(w);
+  const card = (mode, big, left = '', right = '') => ({ mode, cur: null, lab, big, bigText: true, left, right, extra: '' });
+  const evs = eventsOn(state, today);
+  const ev = evs.find(e => toMin(e.start) <= m && m < toMin(e.end));
+  if (ev) return card('event', say(ev.kind === 'academy' ? `${ev.title}에 있을 시간` : `${ev.title} 일정 중`), ev.place || '', `${clock(ev.end)}까지`);
+  const nextEv = evs.find(e => toMin(e.start) > m);
+  const evLine = nextEv ? [`다음은 ${nextEv.title}`, `${clock(nextEv.start)} 시작`] : [];
+  const slots = slotsOn(state, today).filter(filled);
+  if (!slots.length) return card('noclass', say('수업이 없는 날'), ...evLine);
+  const first = slots[0], last = slots[slots.length - 1];
+  if (m < toMin(first.start)) return card('before', say('등교 전'), `첫 수업은 ${first.p}교시 ${first.name}`, `${clock(first.start)} 시작`);
+  if (m >= toMin(last.end)) return card('done', nextEv || !evs.length ? '학교가 끝났어요' : '오늘 일정이 다 끝났어요', ...evLine);
+  const cur = slots.find(s => m >= toMin(s.start) && m < toMin(s.end));
+  const next = slots.find(s => toMin(s.start) > m);
+  if (cur) return card('class', say(`${cur.p}교시 ${cur.name} 수업 중`), next ? `다음은 ${next.p}교시 ${next.name}` : '오늘 마지막 수업', `${clock(cur.end)}까지`);
+  const st = state.settings, la = Number(st.lunchAfter);
+  const lunch = !!st.periods[la - 1] && !!st.periods[la] && m >= toMin(st.periods[la - 1].end) && m < toMin(st.periods[la].start);
+  return card(lunch ? 'lunch' : 'break', say(lunch ? '점심시간' : '쉬는 시간'), `다음은 ${next.p}교시 ${next.name}`, `${clock(next.start)} 시작`);
+}

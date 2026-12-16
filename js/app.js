@@ -1,12 +1,16 @@
 // 화면 그리기와 누르기 처리
 import * as L from './logic.js';
-import { load, save, defaultState, exampleState, normalize, uid } from './store.js';
+import { load, save, defaultState, exampleState, normalize, uid, loadParent, saveParent, clearParentCode, loadShare, saveShare, clearShare } from './store.js';
+import { shareState, encodeShare, decodeShare, normShort, showShort, pickCode, liveCreate, livePut, liveDelete, liveGet } from './share.js';
 import { fetchSchool } from './neis.js';
 import { CATALOG } from './catalog.js';
 
 const { ymd, addDays, parseYmd, diffDays, DOW, KIND_NAME, KIND_HL, clock, clockShort, dur, toMin, nowMin } = L;
 
 let S = load();
+let P = null;             // 부모님 모드로 보는 자료(받은 코드를 푼 것)
+let PM = null;            // 부모님 모드 상태 { code, short, fetched, state: 'ok'|'fail'|'gone'|'wait' }. 있으면 보기 전용 화면
+let SH = loadShare();     // 학생이 켠 실시간 공유 { code, key, lastAt, fail, gone }
 const today = () => ymd(new Date());
 const ui = {
   tab: 'today', sel: today(), week: L.weekFor(today()), month: today().slice(0, 7),
@@ -20,8 +24,38 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const OBJ = { homework: '숙제를', assessment: '수행평가를', supply: '준비물을', event: '일정을', school: '학사일정을' };
 const ITEM_NAME = { ...KIND_NAME, event: '일정', school: '학사일정' };
 const FAIL = '저장하지 못했어요. 기기 저장 공간을 확인하고 다시 눌러 주세요.';
+const BAD = '코드를 읽지 못했어요. 다시 받아서 넣어 주세요.';
+const GONE = '더 이상 보여 주지 않는 코드예요. 새 코드를 받아 넣어 주세요.';
+const NONET = '받아 오지 못했어요. 인터넷을 확인해 주세요.';
 
-function persist() { try { save(S); return true; } catch (e) { toast(FAIL); return false; } }
+function persist() { try { save(S); queueUp(); return true; } catch (e) { toast(FAIL); return false; } }
+
+// 실시간 공유가 켜져 있으면 저장할 때마다 3초 묶어서 서버에 올린다. 실패하면 다음 저장 때 다시.
+let upTimer = null, upBusy = false, upAgain = false;
+function queueUp() { if (!SH) return; clearTimeout(upTimer); upTimer = setTimeout(pushUp, 3000); }
+async function pushUp() {
+  if (!SH || SH.gone) return;
+  if (upBusy) { upAgain = true; return; }
+  upBusy = true;
+  const sh = SH;
+  const r = await livePut(sh.code, sh.key, shareState(S, new Date()));
+  upBusy = false;
+  if (SH !== sh) return;   // 그사이 그만 보여 주기를 눌렀다
+  if (r.status === 200) { sh.lastAt = Date.now(); sh.fail = false; } else if (r.status === 404 || r.status === 403) sh.gone = true; else sh.fail = true;
+  saveShare(sh);
+  const el = document.getElementById('upStat'); if (el) el.textContent = upText();
+  if (upAgain) { upAgain = false; pushUp(); }
+}
+function upText() {
+  if (SH.gone) return '서버에서 이 코드가 지워졌어요. 그만 보여 주기를 누르고 다시 켜 주세요.';
+  if (SH.fail) return '올리지 못했어요. 인터넷을 확인해 주세요.';
+  return `마지막으로 올린 때: ${stamp(SH.lastAt)}`;
+}
+// 오늘이면 시각만, 아니면 날짜도
+function stamp(ts, withDate) {
+  const d = new Date(ts), t = `${L.pad(d.getHours())}:${L.pad(d.getMinutes())}`;
+  return withDate || ymd(d) !== today() ? `${d.getMonth() + 1}월 ${d.getDate()}일 ${t}` : t;
+}
 // 자료를 바꾸고 저장한다. 저장에 실패하면 바꾸기 전으로 되돌리고 false.
 function change(fn) {
   const snap = JSON.stringify(S);
@@ -259,6 +293,89 @@ function renderMemo() {
   return `<h1 class="date">메모</h1><div class="field"><label class="sr" for="q">메모 찾기</label><input id="q" class="in" type="search" placeholder="메모 찾기" value="${esc(ui.q)}"></div><div class="mlist" id="mlist">${memoList()}</div>`;
 }
 
+/* ---------- 부모님 모드 ---------- */
+function renderParent() {
+  const pbtns = `<div class="btns"><button class="btn" data-act="pExit">부모님 모드 나가기</button><button class="btn main" data-act="pNew">새 코드 넣기</button></div>`;
+  if (!P) {   // 짧은 코드로 아직 받지 못했거나, 학생이 그만 보여 주기를 눌렀다
+    const msg = PM.state === 'gone' ? '더 이상 보여 주지 않는 코드예요. 새 코드를 받아 넣어 주세요.' : PM.state === 'fail' ? NONET : '일정을 받아 오는 중이에요.';
+    return `<div class="head"><div><h1 class="date">${L.dayLabel(today())}</h1><p class="sub">부모님 모드예요. 보기만 할 수 있어요.</p></div></div><p class="pfoot" role="status">${msg}</p>${pbtns}`;
+  }
+  const td = today(), now = new Date(), m = nowMin(now);
+  let h = `<div class="head"><div><h1 class="date">${L.dayLabel(td)}</h1><p class="sub">${esc(P.name)} 님의 일정이에요. 보기만 할 수 있어요.</p></div></div>`;
+  h += cardHtml(L.parentCard(P, now));
+
+  const sl = L.slotsOn(P, td).filter(L.filled);
+  h += `<h2>오늘 시간표</h2>`;
+  h += sl.length ? `<ul class="todo plist">${sl.map(s => {
+    const on = m >= toMin(s.start) && m < toMin(s.end);
+    return `<li class="${on ? 'now' : ''}"><span class="pp">${s.p}교시${on ? '<span class="sr">, 지금 수업 중</span>' : ''}</span><span class="what"><span class="hl s">${esc(s.name)}</span>${s.room ? `<small>${esc(s.room)}</small>` : ''}</span><span class="ptime">${clock(s.start)}~${clock(s.end)}</span></li>`;
+  }).join('')}</ul>` : `<p class="empty">오늘은 수업이 없어요.</p>`;
+
+  const rows = [];
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(td, i), day = `<span class="pp">${L.relDay(d, td)}</span>`;
+    for (const e of L.schoolOn(P, d)) rows.push(`<li>${day}<span class="what"><span class="hl t">${esc(e.name)}</span><small>학사일정</small></span></li>`);
+    for (const e of L.eventsOn(P, d)) rows.push(`<li>${day}<span class="what"><span class="hl a">${esc(e.title)}</span>${e.place ? `<small>${esc(e.place)}</small>` : ''}</span><span class="ptime">${clock(e.start)}~${clock(e.end)}</span></li>`);
+  }
+  h += `<h2>앞으로 일주일 학원과 일정</h2>`;
+  h += rows.length ? `<ul class="todo plist">${rows.join('')}</ul>` : `<p class="empty">일주일 동안 적어 둔 일정이 없어요.</p>`;
+
+  const tasks = P.tasks.filter(t => t.due >= td || !t.done).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
+  h += `<h2>숙제와 수행평가, 준비물</h2>`;
+  h += tasks.length ? `<ul class="todo plist">${tasks.map(t => `<li class="${t.done ? 'done' : ''}"><span class="what"><span class="hl ${KIND_HL[t.kind]}">${esc(t.title)}</span><small>${esc(L.taskLine(P, t, td))}${t.done ? ', 끝냈어요' : ''}</small></span>${ddayHtml(t.done ? '끝냄' : L.dueTag(t, td))}</li>`).join('')}</ul>` : `<p class="empty">적어 둔 할 일이 없어요.</p>`;
+
+  const foot = !PM.short ? `${stamp(P.at, true)}에 받은 일정이에요. 바뀌었으면 새 코드를 받아 주세요.`
+    : PM.state === 'fail' ? `${stamp(PM.fetched, true)}에 마지막으로 받았어요. 지금은 새로 받지 못했어요.`
+    : `${stamp(PM.fetched)}에 받은 일정이에요. 바뀌면 자동으로 따라와요.`;
+  h += `<p class="pfoot">${foot}</p>${pbtns}`;
+  return h;
+}
+// 받은 코드로 부모님 모드를 연다. 학생 자료는 건드리지 않는다. fetched가 있으면 짧은 코드로 받은 것
+function openParent(code, p, fetched) {
+  const short = !!fetched;
+  P = p; PM = { code, short, fetched: fetched || 0, state: 'ok' };
+  let ok = true;
+  try { saveParent(short ? { code, data: p, fetched } : { code }); } catch (e) { ok = false; }
+  ctx = null; $('#sheet').innerHTML = ''; setInert(false);
+  render(); $('#screen').scrollTop = 0;
+  toast(ok ? '부모님 모드로 열었어요' : FAIL);
+}
+// 짧은 코드는 서버에서 받아 오고, 긴 코드는 바로 푼다. 연 경우 true
+async function openCode(raw) {
+  const short = normShort(raw);
+  if (short) {
+    const r = await liveGet(short);
+    if (r.data) { openParent(short, r.data, Date.now()); return true; }
+    toast(r.status === 404 ? GONE : r.status === 0 ? NONET : r.status === 429 ? '너무 자주 찾았어요. 몇 분 뒤에 다시 넣어 주세요.' : BAD);
+    return false;
+  }
+  const c = String(raw).replace(/\s+/g, '');
+  const p = await decodeShare(c);
+  if (!p) { toast(BAD); return false; }
+  openParent(c, p);
+  return true;
+}
+// 짧은 코드로 보는 중이면 최신 일정을 다시 받는다. 실패하면 마지막 일정을 그대로 둔다.
+let pBusy = false;
+async function pRefresh() {
+  if (!PM || !PM.short || pBusy) return;
+  pBusy = true;
+  const pm = PM;
+  const r = await liveGet(pm.code);
+  pBusy = false;
+  if (PM !== pm) return;
+  if (r.data) { P = r.data; pm.fetched = Date.now(); pm.state = 'ok'; } else if (r.status === 404) { P = null; pm.state = 'gone'; } else pm.state = 'fail';
+  if (pm.state !== 'fail') { try { saveParent({ code: pm.code, data: P, fetched: pm.fetched }); } catch (e) { /* 화면은 그대로 보여 준다 */ } }
+  render();
+}
+// 주소에 #p=코드가 있으면 그 코드로 연다. 연 경우 true.
+async function fromHash() {
+  const m = location.hash.match(/^#p=(.*)$/);
+  if (!m) return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  return openCode(m[1]);
+}
+
 /* ---------- 그리기 ---------- */
 function renderBanner() {
   const al = L.supplyAlerts(S, new Date());
@@ -281,11 +398,13 @@ function deviceNotify(al) {
 function render() {
   const scr = $('#screen');
   const top = scr.scrollTop;
-  const same = scr.dataset.tab === ui.tab;
+  const tab = PM ? 'parent' : ui.tab;
+  const same = scr.dataset.tab === tab;
   const key = scr.contains(document.activeElement) ? focusKey(document.activeElement) : null;
-  scr.className = 'scr' + (ui.tab === 'cal' ? ' calscr' : '');
-  scr.innerHTML = ui.tab === 'today' ? renderToday() : ui.tab === 'week' ? renderWeek() : ui.tab === 'cal' ? renderCal() : renderMemo();
-  scr.dataset.tab = ui.tab;
+  $('#app').classList.toggle('pmode', !!PM);
+  scr.className = 'scr' + (tab === 'cal' ? ' calscr' : '');
+  scr.innerHTML = PM ? renderParent() : ui.tab === 'today' ? renderToday() : ui.tab === 'week' ? renderWeek() : ui.tab === 'cal' ? renderCal() : renderMemo();
+  scr.dataset.tab = tab;
   if (same) scr.scrollTop = top;
   refocus(scr, key);
   document.querySelectorAll('.nav .tab').forEach(b => {
@@ -293,7 +412,7 @@ function render() {
     b.classList.toggle('on', on);
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-  renderBanner();
+  if (PM) $('#banner').innerHTML = ''; else renderBanner();
 }
 
 /* ---------- 창 ---------- */
@@ -346,7 +465,7 @@ function renderSheet(fresh) {
   const animate = !old;                 // 처음 열릴 때만 올라오는 움직임
   const key = old && old.contains(document.activeElement) ? focusKey(document.activeElement) : null;
   const top = old && !fresh ? old.scrollTop : 0;
-  const body = { cell: cellSheet, subj: subjSheet, add: addSheet, memo: memoSheet, confirm: confirmSheet, settings: settingsSheet, catalog: catalogSheet }[ctx.type]();
+  const body = { cell: cellSheet, subj: subjSheet, add: addSheet, memo: memoSheet, confirm: confirmSheet, settings: settingsSheet, catalog: catalogSheet, parentIn: parentInSheet }[ctx.type]();
   box.innerHTML = `<div class="veil"><div class="sheetup${ctx.type === 'settings' ? ' full' : ''}${animate ? ' anim' : ''}" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">${ctx.type === 'settings' ? '' : '<div class="grip"></div>'}${body}</div></div>`;
   const sh = box.querySelector('.sheetup');
   sh.scrollTop = top;
@@ -479,6 +598,14 @@ function catalogSheet() {
     <small>진하게 칠해진 과목은 이미 내 과목에 있어요. 빼려면 설정의 과목 칸에서 지워요.</small></div>`;
 }
 
+// 부모님 모드: 받은 코드 넣기
+function parentInSheet() {
+  return `<div class="ttl" id="sheetTitle">부모님 모드로 보기</div>
+    <p class="sub">받은 8글자 코드나 링크를 넣으면 보기 전용 화면이 열려요. 이 기기에 적어 둔 자료는 바뀌지 않아요.</p>
+    <div class="field"><label for="pCode">받은 코드</label><textarea id="pCode" class="in code" spellcheck="false" autocapitalize="off" autocomplete="off">${v('pCode')}</textarea></div>
+    <div class="btns"><button class="btn" data-act="close">닫기</button><button class="btn main" data-act="pView">보기</button></div>`;
+}
+
 // 설정 창
 function settingsSheet() {
   const st = S.settings;
@@ -516,6 +643,22 @@ function settingsSheet() {
   <div class="field"><label for="set-supplyAlarm">전날 알림 시각</label><input id="set-supplyAlarm" type="time" class="in" data-set="supplyAlarm" value="${esc(st.supplyAlarm)}"><small>이 시각이 지나 앱을 열면 화면 위에 띠로 알려 줘요. 시험판은 앱을 열어 둔 동안에만 알려 줘요.</small></div>
   <div class="btns"><button class="btn" data-act="notifyPerm">알림 허용</button></div>
   <p class="result">${perm}</p>
+
+  <h2>부모님께 보여 주기</h2>
+  <div class="field"><label for="set-shareName">이름</label><input id="set-shareName" class="in" data-set="shareName" value="${esc(st.shareName)}" placeholder="예: 하늘" autocomplete="off"><small>부모님 화면에 "○○ 님은 지금 …" 하고 보여요</small></div>
+  ${SH ? `<div class="field"><span class="lbl">부모님께 알려 줄 코드</span><p class="scode">${showShort(SH.code)}</p></div>
+  <div class="btns"><button class="btn" data-act="liveCopy">코드 복사</button><button class="btn" data-act="liveLink">링크로 보내기</button></div>
+  <p class="result" id="upStat" aria-live="polite">${esc(upText())}</p>
+  <div class="btns"><button class="btn" data-act="liveOff">그만 보여 주기</button></div>`
+  : `<div class="btns"><button class="btn main" data-act="liveOn">실시간으로 보여 주기</button></div>`}
+  <small class="help">켜 두면 시간표, 학원과 일정, 숙제·수행평가·준비물이 폰 밖의 서버에 저장되고, 고칠 때마다 저절로 올라가요. 메모는 올라가지 않아요. 코드를 아는 사람은 누구나 볼 수 있으니 부모님께만 알려 주세요. 그만 보여 주기를 누르면 서버에서 지워져요.</small>
+  <div class="btns"><button class="btn fit" data-act="longOpen" aria-expanded="${!!ctx.longOpen}">인터넷 없이 보내기(긴 코드)</button></div>
+  ${ctx.longOpen ? `<div class="btns"><button class="btn" data-act="makeCode">긴 코드 만들기</button></div>
+  ${ctx.code ? `<div class="field"><label for="shareCode">만든 코드 (${ctx.code.length}글자)</label><textarea id="shareCode" class="in code" readonly>${esc(ctx.code)}</textarea></div>
+  <div class="btns"><button class="btn" data-act="copyCode">코드 복사</button><button class="btn" data-act="shareLink">링크로 보내기</button></div>` : ''}
+  <small class="help">긴 코드는 서버를 거치지 않고 일정을 통째로 담아요. 메모는 들어가지 않아요. 만든 순간의 일정이라, 일정이 바뀌면 새 코드를 만들어 다시 보내 주세요.</small>` : ''}
+  <div class="btns"><button class="btn" data-act="parentIn">부모님 모드로 보기</button></div>
+  <small class="help">부모님 폰에서 이 단추를 누르고 받은 코드를 넣으면 보기 전용 화면이 열려요.</small>
 
   <h2>자료</h2>
   <div class="btns"><button class="btn" data-act="export">내보내기</button><button class="btn" data-act="import">가져오기</button></div>
@@ -774,6 +917,69 @@ const A = {
     toast('자료를 파일로 내보냈어요');
   },
   import() { $('#importFile').value = ''; $('#importFile').click(); },
+  // 부모님 모드: 실시간 공유
+  async liveOn(el) {
+    const inp = $('#set-shareName'), name = inp ? inp.value.trim() : '';
+    if (!name) return need('이름을 적어 주세요', 'set-shareName');
+    if (name !== S.settings.shareName && !change(() => { S.settings.shareName = name; })) return;
+    el.disabled = true; el.textContent = '만드는 중이에요';
+    const r = await liveCreate(shareState(S, new Date()));
+    const again = () => { if (ctx && ctx.type === 'settings') renderSheet(); };
+    if (r.status !== 201 || !r.body || !normShort(r.body.code)) {
+      toast(r.status === 0 ? '만들지 못했어요. 인터넷을 확인해 주세요.' : r.status === 429 ? '너무 자주 만들었어요. 조금 뒤에 다시 눌러 주세요.' : '만들지 못했어요. 조금 뒤에 다시 눌러 주세요.');
+      return again();
+    }
+    const sh = { code: r.body.code, key: r.body.key, lastAt: Date.now(), fail: false };
+    if (!saveShare(sh)) { liveDelete(sh.code, sh.key); toast(FAIL); return again(); }   // 키를 잃으면 지울 수 없으니 바로 거둔다
+    SH = sh;
+    again(); toast('실시간으로 보여 주기 시작했어요');
+  },
+  liveCopy() { copyText(SH.code, '코드를 복사했어요'); },
+  liveLink() {
+    const url = location.origin + location.pathname + '#p=' + SH.code;
+    if (navigator.share) navigator.share({ title: '오늘칠판', text: `${S.settings.shareName} 님의 일정이에요`, url }).catch(() => {});
+    else copyText(url, '링크를 복사했어요');
+  },
+  liveOff() {
+    ask('그만 보여 주기', '서버에 올린 일정을 지워요. 부모님 화면에서도 더 이상 보이지 않아요.', '그만 보여 주기', async () => {
+      const me = ctx, sh = SH;
+      clearTimeout(upTimer);
+      const r = await liveDelete(sh.code, sh.key);
+      if (![204, 404, 403].includes(r.status)) { toast('지우지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'); finish(me.back); return; }
+      SH = null; clearShare();
+      finish(me.back); toast('그만 보여 주기로 했어요. 서버에서 지웠어요.');
+    });
+  },
+  longOpen() { ctx.longOpen = !ctx.longOpen; keepInputs(); renderSheet(); },
+  // 부모님 모드: 긴 코드
+  async makeCode() {
+    const inp = $('#set-shareName'), name = inp ? inp.value.trim() : '';
+    if (!name) return need('이름을 적어 주세요', 'set-shareName');
+    if (name !== S.settings.shareName && !change(() => { S.settings.shareName = name; })) return;
+    const code = await encodeShare(shareState(S, new Date()));
+    if (!ctx || ctx.type !== 'settings') return;
+    ctx.code = code; renderSheet(); toast('코드를 만들었어요');
+  },
+  copyCode() { copyText(ctx.code, '코드를 복사했어요'); },
+  shareLink() {
+    const url = location.origin + location.pathname + '#p=' + ctx.code;
+    if (navigator.share) navigator.share({ title: '오늘칠판', text: `${S.settings.shareName} 님의 일정이에요`, url }).catch(() => {});
+    else copyText(url, '링크를 복사했어요');
+  },
+  parentIn() { openChild({ type: 'parentIn', vals: {} }); },
+  pNew() { openSheet({ type: 'parentIn', vals: {} }); },
+  async pView(el) {
+    keepInputs();
+    el.disabled = true;
+    const ok = await openCode(pickCode(ctx.vals.pCode));
+    if (!ok) { el.disabled = false; const f = $('#pCode'); if (f) f.focus(); }   // 무엇이 틀렸는지는 openCode가 알려 준다
+  },
+  pExit() {
+    ask('부모님 모드 나가기', '받은 일정을 이 기기에서 지우고 처음 화면으로 돌아가요. 다시 보려면 코드를 또 넣어야 해요.', '나가기', () => {
+      clearParentCode(); P = null; PM = null;
+      ctx = null; $('#sheet').innerHTML = ''; setInert(false); render(); $('#screen').scrollTop = 0; toast('부모님 모드에서 나왔어요');
+    });
+  },
   wipe() {
     ask('전부 지우기', '시간표, 할 일, 일정, 메모, 학사일정을 모두 지워요. 지우면 되돌릴 수 없어요.', '전부 지우기', () => {
       if (!change(() => { S = defaultState(); })) return;
@@ -781,6 +987,11 @@ const A = {
     });
   },
 };
+function copyText(text, done) {
+  const fail = () => toast('복사하지 못했어요. 칸을 길게 눌러 복사해 주세요.');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast(done), fail);
+  else fail();
+}
 function need(msg, id) { toast(msg); if (id && document.getElementById(id)) document.getElementById(id).focus(); }
 function setOverride(o) {
   keepInputs();
@@ -850,10 +1061,24 @@ document.addEventListener('change', e => {
 function tick() {
   const active = document.activeElement;
   const typing = active && active.id === 'q';
-  if (!typing && (ui.tab === 'today' || ui.tab === 'week' || ui.tab === 'cal')) render(); else renderBanner();
+  if (PM || (!typing && (ui.tab === 'today' || ui.tab === 'week' || ui.tab === 'cal'))) render(); else renderBanner();
   setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
 }
 
-render();
-setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
+// 주소의 코드나 저장해 둔 코드가 있으면 부모님 모드로 연다
+async function boot() {
+  if (!(await fromHash())) {
+    const rec = loadParent(), short = rec && normShort(rec.code);
+    if (short) { P = rec.data; PM = { code: short, short: true, fetched: rec.fetched, state: rec.data ? 'ok' : 'wait' }; pRefresh(); }
+    else if (rec) { P = await decodeShare(rec.code); if (P) PM = { code: rec.code, short: false, fetched: 0, state: 'ok' }; }
+    render();
+  }
+  if (SH) pushUp();   // 앱을 열 때도 한 번 올린다
+  setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
+}
+boot();
+window.addEventListener('hashchange', fromHash);
+// 부모님 화면: 다시 보일 때와 5분마다 새로 받는다
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pRefresh(); });
+setInterval(pRefresh, 5 * 60000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
