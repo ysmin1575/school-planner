@@ -14,6 +14,25 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="title" aria-hidden="true"><video muted playsinline autoplay preload="auto" src="title.webm"></video></div>
+<script>
+// 켤 때마다 나오는 타이틀. 건드리면 넘어가고, 영상이 못 뜨면 그냥 앱을 연다.
+(function () {
+  var t = document.getElementById('title'), v = t.firstChild, m = document.querySelector('meta[name=theme-color]'), done = false;
+  function leave() {
+    if (done) return; done = true;
+    m.content = '#f3f5ef'; t.classList.add('out'); setTimeout(function () { t.remove(); }, 260);
+  }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { t.remove(); return; }
+  m.content = '#21403a';
+  v.addEventListener('ended', function () { setTimeout(leave, 120); });
+  v.addEventListener('error', leave);
+  t.addEventListener('pointerdown', leave);
+  setTimeout(function () { if (!v.currentTime) leave(); }, 1200);
+  setTimeout(leave, 2600);
+  var p = v.play(); if (p && p.catch) p.catch(leave);
+})();
+</script>
 <div id="app">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-10%" y="-60%" width="120%" height="220%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter></svg>
   <div id="banner"></div>

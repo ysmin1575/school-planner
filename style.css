@@ -267,3 +267,8 @@ button,a,input,select,textarea{touch-action:manipulation;-webkit-tap-highlight-c
 .pfoot{margin-top:20px;font-size:14px;color:var(--dim)}
 .in.code{overflow-wrap:anywhere;word-break:break-all}
 .scode{font-family:var(--display);font-weight:700;font-size:26px;letter-spacing:.12em;font-variant-numeric:tabular-nums;background:var(--sheet);border:1.5px solid var(--board);border-radius:12px;padding:8px 14px;text-align:center;user-select:all}
+
+/* 타이틀 */
+#title{position:fixed;inset:0;z-index:999;background:#21403a;display:flex;align-items:center;justify-content:center;transition:opacity .22s ease-out}
+#title.out{opacity:0;pointer-events:none}
+#title video{width:min(100vw,100vh);aspect-ratio:1;pointer-events:none}
