@@ -89,7 +89,6 @@ h2:not(.ttl){font-family:var(--display);font-weight:700;font-size:17px;margin:20
 
 /* 시간표 */
 .wtop{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.wnav{display:flex;gap:6px;margin-top:10px}
 .week{display:grid;grid-template-columns:26px repeat(5,minmax(0,1fr));gap:4px;margin-top:14px}
 .week .d{text-align:center;font-size:12px;color:var(--dim);min-height:44px;padding-bottom:2px;border-radius:10px}
 .week .d b{display:block;font:700 16px var(--display);color:var(--board);line-height:24px}
@@ -272,3 +271,13 @@ button,a,input,select,textarea{touch-action:manipulation;-webkit-tap-highlight-c
 #title{position:fixed;inset:0;z-index:999;background:#21403a;display:flex;align-items:center;justify-content:center;transition:opacity .22s ease-out}
 #title.out{opacity:0;pointer-events:none}
 #title video{width:min(100vw,100vh);aspect-ratio:1;pointer-events:none}
+
+/* 주·달 넘기기: 제목 양옆 화살표 */
+.pnav{display:flex;align-items:center;gap:2px;margin-left:-12px}
+.pnav .sp{flex:1}
+.arw{width:44px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%}
+.arw svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.arw:active{background-color:var(--soft)}
+.pnav .date{white-space:nowrap}
+.back{display:inline-flex;align-items:center;min-height:36px;margin:2px 0 4px 32px;padding:0 12px;border-radius:999px;background:#f6ea8c;font:500 13px var(--body);flex:none;white-space:nowrap}
+.pnav .pill{min-height:36px;padding:0 12px}

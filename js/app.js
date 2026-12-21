@@ -169,6 +169,7 @@ function renderToday() {
 }
 
 /* ---------- 시간표 ---------- */
+const arrow = (act, n, label) => `<button class="arw" data-act="${act}" data-n="${n}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${n < 0 ? 'M14.5 6 8.5 12l6 6' : 'M9.5 6l6 6-6 6'}"/></svg></button>`;
 function renderWeek() {
   const mon = ui.week, td = today(), now = new Date();
   const days = [0, 1, 2, 3, 4].map(i => addDays(mon, i));
@@ -177,8 +178,7 @@ function renderWeek() {
   const slots = days.map(d => L.slotsOn(S, d));
   const thisWeek = mon === L.weekFor(td);
 
-  let h = `<div class="wtop"><h1 class="date">${L.weekTitle(mon)}</h1><button class="pill" data-act="editTT" aria-pressed="${ui.edit}">${ui.edit ? '다 고쳤어요' : '시간표 고치기'}</button></div>
-    <div class="wnav"><button class="pill" data-act="week" data-n="-1">지난 주</button><button class="pill" data-act="week" data-n="0" ${thisWeek ? 'aria-current="true"' : ''}>이번 주</button><button class="pill" data-act="week" data-n="1">다음 주</button></div>`;
+  let h = `<div class="pnav">${arrow('week', -1, '지난 주')}<h1 class="date">${L.weekTitle(mon)}</h1>${arrow('week', 1, '다음 주')}<span class="sp"></span><button class="pill" data-act="editTT" aria-pressed="${ui.edit}">${ui.edit ? '끝내기' : '고치기'}</button></div>${thisWeek ? '' : '<button class="back" data-act="week" data-n="0">이번 주로</button>'}`;
   if (ui.edit) h += `<p class="edithelp">칸을 누르면 과목을 고를 수 있어요. ${st.semester}학기 시간표 전체에 적용돼요.</p>`;
   else if (L.timetableEmpty(S)) h += firstBox();
 
@@ -241,7 +241,7 @@ function renderCal() {
   const td = today();
   const has = d => S.school.some(e => e.date === d);
 
-  let h = `<div class="head"><h1 class="date">${y}년 ${mo}월</h1><div class="chips"><button class="pill" data-act="month" data-n="-1">지난 달</button><button class="pill" data-act="month" data-n="1">다음 달</button></div></div>`;
+  let h = `<div class="pnav">${arrow('month', -1, '지난 달')}<h1 class="date">${y}년 ${mo}월</h1>${arrow('month', 1, '다음 달')}</div>${ui.month === today().slice(0, 7) ? '' : '<button class="back" data-act="month" data-n="0">이번 달로</button>'}`;
   h += `<div class="cal">` + DOW.map(w => `<span class="w">${w}</span>`).join('');
   for (let i = 0; i < rows * 7; i++) {
     const d = addDays(startD, i);
@@ -772,6 +772,7 @@ const A = {
 
   // 달력: 달을 넘기면 고른 날짜도 같은 일자로 따라간다(없는 날이면 말일)
   month(el) {
+    if (el.dataset.n === '0') { setSel(today()); render(); return; }
     const [y, m] = ui.month.split('-').map(Number);
     const day = parseYmd(ui.sel).getDate();
     const d = new Date(y, m - 1 + Number(el.dataset.n), 1);
