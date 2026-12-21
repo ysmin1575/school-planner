@@ -281,3 +281,18 @@ button,a,input,select,textarea{touch-action:manipulation;-webkit-tap-highlight-c
 .pnav .date{white-space:nowrap}
 .back{display:inline-flex;align-items:center;min-height:36px;margin:2px 0 4px 32px;padding:0 12px;border-radius:999px;background:#f6ea8c;font:500 13px var(--body);flex:none;white-space:nowrap}
 .pnav .pill{min-height:36px;padding:0 12px}
+
+/* 시간표 판: 교시 숫자까지 밝은 종이 한 장 위에 올린다. 왼쪽 위 빈 자리에는 "교시"를 적는다 */
+.week{grid-template-columns:22px repeat(5,minmax(0,1fr));background:var(--sheet);border-radius:16px;padding:10px 10px 12px 8px;margin-top:10px;box-shadow:0 1px 0 var(--line),0 6px 16px rgba(33,64,58,.09)}
+.week .ph{align-items:end;padding-bottom:5px;font-size:10.5px}
+.cell{background:#a8d4ee}
+.cell.t{background:#f5a48f}
+.cell.off,.cell.none{background:transparent}
+.cell.chg{background:var(--sheet)}
+.week .lunch{grid-column:2/7}
+.schedrow{grid-template-columns:22px repeat(5,minmax(0,1fr))}
+.after{grid-template-columns:22px repeat(5,minmax(0,1fr));padding:0 10px 0 8px}
+/* 시간표의 요일·교시 글자는 날짜 숫자와 같은 제목체로 */
+.week .d{font:500 13px var(--display);color:var(--board)}
+.week .p{font:700 15px var(--display);color:var(--board)}
+.week .ph{font:500 11px var(--display);color:var(--dim)}

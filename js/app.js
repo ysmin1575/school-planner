@@ -182,7 +182,7 @@ function renderWeek() {
   if (ui.edit) h += `<p class="edithelp">칸을 누르면 과목을 고를 수 있어요. ${st.semester}학기 시간표 전체에 적용돼요.</p>`;
   else if (L.timetableEmpty(S)) h += firstBox();
 
-  h += `<div class="week ${ui.edit ? 'editing' : ''}"><span></span>`;
+  h += `<div class="week ${ui.edit ? 'editing' : ''}"><span class="p ph">교시</span>`;
   h += days.map((d, i) => `<button class="d ${d === ui.sel ? 'sel' : ''}" data-act="selDay" data-d="${d}" aria-pressed="${d === ui.sel}" aria-label="${L.dayLabel(d)}">${DOW[i + 1]}<b>${parseYmd(d).getDate()}</b></button>`).join('');
   for (const s of L.schoolSpans(S)) {
     if (s.to < days[0] || s.from > days[4]) continue;
